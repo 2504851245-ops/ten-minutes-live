@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="night">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ten Minutes — A Live Proof</title>
+<style>
+  :root {
+    --bg: #070809;
+    --ink: #f3f0e7;
+    --muted: rgba(243, 240, 231, .48);
+    --faint: rgba(243, 240, 231, .09);
+    --line: rgba(243, 240, 231, .16);
+    --panel: rgba(15, 17, 18, .58);
+    --accent: #d7ff43;
+    --hot: #ff5b36;
+    --shadow: rgba(0, 0, 0, .45);
+    --mx: 70%;
+    --my: 35%;
+  }
+
+  html[data-theme="paper"] {
+    --bg: #e9e5da;
+    --ink: #11130f;
+    --muted: rgba(17, 19, 15, .52);
+    --faint: rgba(17, 19, 15, .08);
+    --line: rgba(17, 19, 15, .18);
+    --panel: rgba(245, 241, 232, .60);
+    --accent: #ff4b25;
+    --hot: #224cff;
+    --shadow: rgba(83, 70, 45, .16);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  html { background: var(--bg); }
+  body {
+    color: var(--ink);
+    background: var(--bg);
+    font-family: Bahnschrift, "Segoe UI Variable", "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+    transition: color .45s ease, background .45s ease;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+    opacity: .15;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.38'/%3E%3C/svg%3E");
+    mix-blend-mode: soft-light;
+  }
+
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background:
+      radial-gradient(700px circle at var(--mx) var(--my), color-mix(in srgb, var(--accent) 13%, transparent), transparent 67%),
+      radial-gradient(circle at 84% 20%, color-mix(in srgb, var(--hot) 9%, transparent), transparent 31%),
+      linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--bg) 12%, transparent) 45%, var(--bg) 100%);
+    transition: background .45s ease;
+  }
+
+  #field { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
+  .aurora {
+    position: fixed;
+    width: 68vw;
+    height: 68vw;
+    left: 48%;
+    top: 50%;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: 50%;
+    border: 1px solid var(--faint);
+    transform: translate(-50%, -50%);
+    box-shadow:
+      0 0 120px color-mix(in srgb, var(--hot) 7%, transparent),
+      inset 0 0 120px color-mix(in srgb, var(--accent) 3%, transparent);
+    animation: breathe 9s ease-in-out infinite;
+  }
+  .aurora::before, .aurora::after {
+    content: "";
+    position: absolute;
+    border-radius: inherit;
+    border: 1px solid var(--faint);
+  }
+  .aurora::before { inset: 9%; }
+  .aurora::after { inset: 22%; border-style: dashed; animation: spin 28s linear infinite; }
+
+  @keyframes breathe {
+    0%, 100% { transform: translate(-50%, -50%) scale(.96); opacity: .7; }
+    50% { transform: translate(-50%, -50%) scale(1.035); opacity: 1; }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .shell {
+    position: relative;
+    z-index: 4;
+    height: 100svh;
+    min-height: 620px;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    padding: 22px 30px 18px;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid var(--line);
+    text-transform: uppercase;
+    letter-spacing: .14em;
+    font-size: 10px;
+  }
+  .identity { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+  .mark {
+    width: 25px;
+    height: 25px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    color: var(--accent);
+    font-family: Georgia, serif;
+    font-size: 15px;
+    font-style: italic;
+  }
+  .live { color: var(--accent); display: flex; align-items: center; gap: 7px; }
+  .live::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 12px currentColor;
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes pulse { 50% { opacity: .25; transform: scale(.7); } }
+  .top-meta { display: flex; align-items: center; gap: clamp(16px, 3vw, 48px); color: var(--muted); }
+  .top-meta strong { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  .stage {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 292px;
+    gap: clamp(30px, 6vw, 100px);
+    align-items: center;
+    padding: 20px 1.5vw 16px;
+  }
+
+  .hero { min-width: 0; align-self: center; }
+  .kicker {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .2em;
+    font-size: 10px;
+    margin-bottom: 8px;
+  }
+  .kicker::before { content: ""; width: 42px; height: 1px; background: var(--accent); }
+  .kicker .index { color: var(--accent); }
+
+  .timer {
+    margin: 0;
+    font-family: Bahnschrift SemiCondensed, Bahnschrift, "Arial Narrow", sans-serif;
+    font-size: clamp(9rem, 20vw, 19rem);
+    font-weight: 300;
+    line-height: .84;
+    letter-spacing: -.075em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-shadow: 0 20px 80px var(--shadow);
+    transition: opacity .25s ease, color .45s ease;
+    user-select: none;
+  }
+  .timer .colon {
+    display: inline-block;
+    width: .31em;
+    color: var(--accent);
+    transform: translateY(-.035em);
+    transition: opacity .18s linear;
+  }
+  .timer.paused { opacity: .55; }
+  .timer.paused .colon { opacity: .3; }
+
+  .title-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+  h1 {
+    margin: 0;
+    max-width: 550px;
+    font-size: clamp(24px, 3vw, 45px);
+    line-height: 1.02;
+    font-weight: 450;
+    letter-spacing: -.035em;
+  }
+  h1 em { color: var(--accent); font-family: Georgia, "Microsoft YaHei", serif; font-weight: 400; }
+  .capabilities {
+    color: var(--muted);
+    text-align: right;
+    text-transform: uppercase;
+    letter-spacing: .13em;
+    font-size: 9px;
+    line-height: 1.9;
+    white-space: nowrap;
+  }
+  .progress {
+    position: relative;
+    height: 2px;
+    background: var(--faint);
+    margin-top: 22px;
+    overflow: hidden;
+  }
+  .progress > i {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--hot), var(--accent));
+    transform-origin: left;
+    box-shadow: 0 0 16px var(--accent);
+  }
+
+  .console {
+    align-self: center;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    box-shadow: 0 24px 80px var(--shadow);
+    backdrop-filter: blur(18px);
+    padding: 17px;
+    max-height: calc(100svh - 150px);
+  }
+  .console-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+    font-size: 9px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+  }
+  .console-head span:last-child { color: var(--accent); }
+  #scope { width: 100%; height: 70px; display: block; margin: 15px 0 14px; }
+  .metric-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+  .metric {
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    padding: 10px;
+  }
+  .metric span { display: block; color: var(--muted); font-size: 8px; letter-spacing: .14em; text-transform: uppercase; }
+  .metric strong { display: block; margin-top: 4px; font-size: 19px; font-weight: 350; font-variant-numeric: tabular-nums; }
+  .metric strong small { font-size: 8px; color: var(--muted); font-weight: 400; letter-spacing: .08em; }
+
+  .control { margin-top: 15px; }
+  .control-label {
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .13em;
+    font-size: 8px;
+    margin-bottom: 8px;
+  }
+  .control-label output { color: var(--accent); }
+  input[type="range"] {
+    width: 100%;
+    height: 2px;
+    appearance: none;
+    background: linear-gradient(90deg, var(--accent) var(--range, 50%), var(--faint) var(--range, 50%));
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ink);
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent);
+    cursor: grab;
+  }
+
+  .status-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-size: 8px;
+    line-height: 1.6;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    color: var(--muted);
+  }
+  .status-line b { color: var(--ink); font-weight: 500; }
+
+  .bottombar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .hints { display: flex; align-items: center; gap: 16px; color: var(--muted); font-size: 9px; letter-spacing: .08em; }
+  .key {
+    display: inline-grid;
+    place-items: center;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 5px;
+    margin-right: 4px;
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font-size: 8px;
+  }
+  .actions { display: flex; align-items: center; gap: 8px; }
+  button {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 9px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    padding: 10px 14px;
+    cursor: pointer;
+    transition: background .2s ease, color .2s ease, border-color .2s ease, transform .2s ease;
+  }
+  button:hover { border-color: var(--accent); transform: translateY(-1px); }
+  button.primary { color: var(--bg); background: var(--accent); border-color: var(--accent); font-weight: 700; }
+  button.primary:hover { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--hot); outline-offset: 3px; }
+
+  .corner-note {
+    position: fixed;
+    right: 18px;
+    top: 50%;
+    z-index: 4;
+    transform: rotate(90deg) translateX(50%);
+    transform-origin: right center;
+    color: var(--muted);
+    font-size: 8px;
+    letter-spacing: .26em;
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 78px;
+    z-index: 10;
+    transform: translate(-50%, 16px);
+    opacity: 0;
+    pointer-events: none;
+    padding: 10px 14px;
+    color: var(--bg);
+    background: var(--accent);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    transition: opacity .25s, transform .25s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 900px) {
+    .shell { height: auto; min-height: 100svh; padding: 18px; }
+    .stage { grid-template-columns: 1fr; gap: 26px; padding: 34px 0; }
+    .timer { font-size: clamp(7rem, 25vw, 13rem); }
+    .console { width: 100%; max-height: none; }
+    .console-head { margin-top: 0; }
+    #scope { height: 56px; }
+    .corner-note { display: none; }
+  }
+
+  @media (max-width: 620px) {
+    body { overflow: auto; }
+    .top-meta .hide-mobile { display: none; }
+    .timer { font-size: clamp(6.5rem, 31vw, 10rem); }
+    .title-row { display: block; }
+    .capabilities { margin-top: 18px; text-align: left; }
+    .hints { display: none; }
+    .bottombar { align-items: stretch; }
+    .actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr 1.25fr; }
+    button { padding-inline: 8px; }
+    .metric strong { font-size: 17px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  }
+</style>
+</head>
+<body>
+  <canvas id="field" aria-hidden="true"></canvas>
+  <div class="aurora" aria-hidden="true"></div>
+  <div class="corner-note">Move / Click / Breathe</div>
+
+  <div class="shell">
+    <header class="topbar">
+      <div class="identity">
+        <span class="mark">X</span>
+        <span>Codex Field Test</span>
+        <span class="live">Live</span>
+      </div>
+      <div class="top-meta">
+        <span class="hide-mobile">Shanghai · CN</span>
+        <span class="hide-mobile">18 Dec 2026</span>
+        <strong id="clock">00:00:00</strong>
+      </div>
+    </header>
+
+    <main class="stage">
+      <section class="hero" aria-labelledby="headline">
+        <div class="kicker"><span class="index">001</span><span>Design × Code × Interaction</span></div>
+        <div class="timer" id="timer" role="timer" aria-live="off">10<span class="colon">:</span>00</div>
+        <div class="title-row">
+          <h1 id="headline">给你的十分钟，<br><em>不是倒计时，是现场。</em></h1>
+          <div class="capabilities">Canvas field<br>Live telemetry<br>Poster export</div>
+        </div>
+        <div class="progress" aria-hidden="true"><i id="progress"></i></div>
+      </section>
+
+      <aside class="console" aria-label="实时状态面板">
+        <div class="console-head"><span>Signal monitor</span><span id="sessionState">Running</span></div>
+        <canvas id="scope" aria-hidden="true"></canvas>
+        <div class="metric-grid">
+          <div class="metric"><span>Particles</span><strong id="particleCount">72<small> pcs</small></strong></div>
+          <div class="metric"><span>Frame rate</span><strong id="fps">60<small> fps</small></strong></div>
+          <div class="metric"><span>Pointer X</span><strong id="mouseX">---<small> px</small></strong></div>
+          <div class="metric"><span>Pointer Y</span><strong id="mouseY">---<small> px</small></strong></div>
+        </div>
+        <div class="control">
+          <label class="control-label" for="energy"><span>Field energy</span><output id="energyOut">62%</output></label>
+          <input id="energy" type="range" min="10" max="100" value="62" aria-label="粒子场能量">
+        </div>
+        <div class="status-line">
+          <span><b>Mode</b><br>Interactive</span>
+          <span style="text-align:right"><b>Render</b><br>Realtime</span>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="bottombar">
+      <div class="hints">
+        <span><span class="key">SPACE</span>暂停 / 继续</span>
+        <span><span class="key">R</span>重置</span>
+        <span><span class="key">T</span>切换主题</span>
+      </div>
+      <div class="actions">
+        <button id="themeBtn" type="button">Paper mode</button>
+        <button id="pauseBtn" type="button">Pause</button>
+        <button id="exportBtn" class="primary" type="button">Export poster ↗</button>
+      </div>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status">Poster exported</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const body = document.body;
+  const canvas = $("field");
+  const ctx = canvas.getContext("2d");
+  const scope = $("scope");
+  const sctx = scope.getContext("2d");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const state = {
+    duration: 10 * 60 * 1000,
+    remaining: 10 * 60 * 1000,
+    running: true,
+    lastTick: performance.now(),
+    energy: 0.62,
+    mouseX: innerWidth * 0.7,
+    mouseY: innerHeight * 0.35,
+    activeUntil: 0,
+    particles: [],
+    ripples: [],
+    width: 0,
+    height: 0,
+    dpr: 1,
+    fps: 60,
+    frames: 0,
+    fpsTime: performance.now(),
+  };
+
+  function resize() {
+    const oldW = state.width || innerWidth;
+    const oldH = state.height || innerHeight;
+    state.dpr = Math.min(devicePixelRatio || 1, 2);
+    state.width = innerWidth;
+    state.height = innerHeight;
+    [canvas, scope].forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      el.width = Math.max(1, Math.round(rect.width * state.dpr));
+      el.height = Math.max(1, Math.round(rect.height * state.dpr));
+    });
+    state.particles.forEach((p) => {
+      p.x = p.x / oldW * state.width;
+      p.y = p.y / oldH * state.height;
+      p.rx = p.rx / oldW * state.width;
+      p.ry = p.ry / oldH * state.height;
+    });
+  }
+
+  function makeParticle(extra = false) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = (0.08 + Math.random() * 0.25) * (extra ? 3.8 : 1);
+    return {
+      x: Math.random() * state.width,
+      y: Math.random() * state.height,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      size: 0.6 + Math.random() * 1.7,
+      phase: Math.random() * Math.PI * 2,
+      rx: state.width * .5,
+      ry: state.height * .5,
+    };
+  }
+
+  function seedParticles() {
+    const target = reduced ? 34 : Math.min(105, Math.round(innerWidth * innerHeight / 17000));
+    state.particles = Array.from({ length: target }, () => makeParticle());
+    $("particleCount").innerHTML = `${state.particles.length}<small> pcs</small>`;
+  }
+
+  function accent(alpha = 1) {
+    return document.documentElement.dataset.theme === "night"
+      ? `rgba(215,255,67,${alpha})`
+      : `rgba(255,75,37,${alpha})`;
+  }
+  function hot(alpha = 1) {
+    return document.documentElement.dataset.theme === "night"
+      ? `rgba(255,91,54,${alpha})`
+      : `rgba(34,76,255,${alpha})`;
+  }
+  function ink(alpha = 1) {
+    return document.documentElement.dataset.theme === "night"
+      ? `rgba(243,240,231,${alpha})`
+      : `rgba(17,19,15,${alpha})`;
+  }
+
+  function drawField(time) {
+    ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+    ctx.clearRect(0, 0, state.width, state.height);
+
+    for (let i = state.ripples.length - 1; i >= 0; i--) {
+      const r = state.ripples[i];
+      r.radius += 4.2;
+      r.alpha *= .965;
+      if (r.alpha < .01) { state.ripples.splice(i, 1); continue; }
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+      ctx.strokeStyle = accent(r.alpha);
+      ctx.lineWidth = .7;
+      ctx.stroke();
+    }
+
+    const connect = 92 + state.energy * 72;
+    for (let i = 0; i < state.particles.length; i++) {
+      const a = state.particles[i];
+      const drift = reduced ? 0 : (0.4 + state.energy * 1.25);
+      a.x += a.vx * drift;
+      a.y += a.vy * drift;
+      a.vx += Math.sin(time * .00035 + a.phase) * .0018;
+      a.vy += Math.cos(time * .00029 + a.phase) * .0018;
+      const speed = Math.hypot(a.vx, a.vy);
+      if (speed > .55) { a.vx *= .985; a.vy *= .985; }
+      if (a.x < -20) a.x = state.width + 20;
+      if (a.x > state.width + 20) a.x = -20;
+      if (a.y < -20) a.y = state.height + 20;
+      if (a.y > state.height + 20) a.y = -20;
+
+      const dx = state.mouseX - a.x;
+      const dy = state.mouseY - a.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 210 && dist > 1) {
+        const force = (1 - dist / 210) * state.energy * .012;
+        a.vx += dx / dist * force;
+        a.vy += dy / dist * force;
+      }
+
+      for (let j = i + 1; j < state.particles.length; j++) {
+        const b = state.particles[j];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d < connect) {
+          const edgeBoost = Math.max(0, 1 - d / connect);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = ink(edgeBoost * .10);
+          ctx.lineWidth = .55;
+          ctx.stroke();
+        }
+      }
+
+      const near = Math.max(0, 1 - Math.hypot(a.x - state.mouseX, a.y - state.mouseY) / 250);
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, a.size + near * 1.2, 0, Math.PI * 2);
+      ctx.fillStyle = near > .4 ? accent(.25 + near * .7) : ink(.18 + state.energy * .18);
+      ctx.fill();
+    }
+
+    if (time < state.activeUntil) {
+      const alpha = (state.activeUntil - time) / 700;
+      ctx.beginPath();
+      ctx.arc(state.mouseX, state.mouseY, 12 + (1 - alpha) * 9, 0, Math.PI * 2);
+      ctx.strokeStyle = hot(alpha * .65);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  function drawScope(time) {
+    const w = scope.width / state.dpr;
+    const h = scope.height / state.dpr;
+    sctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+    sctx.clearRect(0, 0, w, h);
+
+    sctx.strokeStyle = ink(.08);
+    sctx.lineWidth = 1;
+    for (let y = 1; y < 4; y++) {
+      sctx.beginPath();
+      sctx.moveTo(0, h * y / 4);
+      sctx.lineTo(w, h * y / 4);
+      sctx.stroke();
+    }
+
+    const amp = 9 + state.energy * 18;
+    [accent(.9), hot(.34)].forEach((color, index) => {
+      sctx.beginPath();
+      for (let x = 0; x <= w; x += 2) {
+        const wave = Math.sin(x * (.045 + index * .009) + time * (index ? .0013 : .0021)) * amp;
+        const mod = Math.sin(x * .012 - time * .0007 + index) * 5;
+        const y = h / 2 + wave + mod;
+        if (x === 0) sctx.moveTo(x, y); else sctx.lineTo(x, y);
+      }
+      sctx.strokeStyle = color;
+      sctx.lineWidth = index ? .65 : 1.1;
+      sctx.stroke();
+    });
+
+    sctx.fillStyle = accent(.8);
+    sctx.font = "7px Bahnschrift, sans-serif";
+    sctx.fillText("LIVE / 04 CH", 0, 8);
+  }
+
+  function render(time) {
+    drawField(time);
+    drawScope(time);
+    requestAnimationFrame(render);
+  }
+
+  function updateTimer(now) {
+    const delta = now - state.lastTick;
+    state.lastTick = now;
+    if (state.running && state.remaining > 0) {
+      state.remaining = Math.max(0, state.remaining - delta);
+      if (state.remaining === 0) {
+        state.running = false;
+        setPausedUi();
+        toast("Time is up — make it count");
+      }
+    }
+    const seconds = Math.ceil(state.remaining / 1000);
+    const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
+    const ss = String(seconds % 60).padStart(2, "0");
+    $("timer").innerHTML = `${mm}<span class="colon">:</span>${ss}`;
+    $("timer").classList.toggle("paused", !state.running || state.remaining === 0);
+    $("progress").style.transform = `scaleX(${state.remaining / state.duration})`;
+  }
+
+  function setPausedUi() {
+    $("pauseBtn").textContent = state.running ? "Pause" : (state.remaining === 0 ? "Restart" : "Resume");
+    $("sessionState").textContent = state.running ? "Running" : (state.remaining === 0 ? "Complete" : "Paused");
+  }
+
+  function togglePause() {
+    if (state.remaining === 0) {
+      resetTimer();
+      return;
+    }
+    state.running = !state.running;
+    state.lastTick = performance.now();
+    setPausedUi();
+  }
+
+  function resetTimer() {
+    state.remaining = state.duration;
+    state.running = true;
+    state.lastTick = performance.now();
+    setPausedUi();
+    toast("Ten minutes, reloaded");
+  }
+
+  function formatClock() {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Shanghai",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).format(new Date());
+  }
+
+  function toast(message) {
+    const el = $("toast");
+    el.textContent = message;
+    el.classList.add("show");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => el.classList.remove("show"), 1700);
+  }
+
+  function toggleTheme() {
+    const root = document.documentElement;
+    const next = root.dataset.theme === "night" ? "paper" : "night";
+    root.dataset.theme = next;
+    $("themeBtn").textContent = next === "night" ? "Paper mode" : "Night mode";
+    toast(next === "night" ? "Night field" : "Paper field");
+  }
+
+  function exportPoster() {
+    const w = 1600;
+    const h = 2000;
+    const p = document.createElement("canvas");
+    p.width = w;
+    p.height = h;
+    const x = p.getContext("2d");
+    const paper = document.documentElement.dataset.theme === "paper";
+    const bg = paper ? "#e9e5da" : "#070809";
+    const fg = paper ? "#11130f" : "#f3f0e7";
+    const acid = paper ? "#ff4b25" : "#d7ff43";
+    const hot = paper ? "#224cff" : "#ff5b36";
+    const muted = paper ? "rgba(17,19,15,.48)" : "rgba(243,240,231,.48)";
+    const line = paper ? "rgba(17,19,15,.18)" : "rgba(243,240,231,.16)";
+
+    x.fillStyle = bg;
+    x.fillRect(0, 0, w, h);
+
+    const glow = x.createRadialGradient(1220, 500, 0, 1220, 500, 900);
+    glow.addColorStop(0, paper ? "rgba(255,75,37,.17)" : "rgba(255,91,54,.18)");
+    glow.addColorStop(.55, paper ? "rgba(34,76,255,.06)" : "rgba(215,255,67,.04)");
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = glow;
+    x.fillRect(0, 0, w, h);
+
+    x.strokeStyle = line;
+    x.lineWidth = 1;
+    for (let gx = 100; gx < w; gx += 100) {
+      x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, h); x.stroke();
+    }
+    for (let gy = 100; gy < h; gy += 100) {
+      x.beginPath(); x.moveTo(0, gy); x.lineTo(w, gy); x.stroke();
+    }
+
+    x.save();
+    x.translate(800, 890);
+    [650, 535, 420].forEach((r, i) => {
+      x.beginPath();
+      x.arc(0, 0, r, 0, Math.PI * 2);
+      x.strokeStyle = i === 1 ? acid : line;
+      x.lineWidth = i === 1 ? 2 : 1;
+      x.stroke();
+    });
+    x.restore();
+
+    x.fillStyle = fg;
+    x.font = "600 22px Bahnschrift, sans-serif";
+    x.letterSpacing = "6px";
+    x.fillText("CODEX / FIELD TEST", 110, 120);
+    x.fillStyle = acid;
+    x.beginPath(); x.arc(1375, 112, 8, 0, Math.PI * 2); x.fill();
+    x.fillStyle = muted;
+    x.font = "18px Bahnschrift, sans-serif";
+    x.fillText("LIVE PROOF  /  SHANGHAI", 1110, 120);
+
+    x.strokeStyle = line;
+    x.beginPath(); x.moveTo(110, 165); x.lineTo(1490, 165); x.stroke();
+
+    x.fillStyle = muted;
+    x.font = "18px Bahnschrift, sans-serif";
+    x.fillText("DESIGN × CODE × INTERACTION", 110, 310);
+
+    const seconds = Math.ceil(state.remaining / 1000);
+    const timeText = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+    x.fillStyle = fg;
+    x.font = "300 350px Bahnschrift SemiCondensed, Bahnschrift, sans-serif";
+    x.letterSpacing = "-28px";
+    x.fillText(timeText, 88, 850);
+
+    x.fillStyle = acid;
+    x.font = "italic 50px Georgia, serif";
+    x.letterSpacing = "0px";
+    x.fillText("A small proof of capability.", 110, 1190);
+
+    x.fillStyle = fg;
+    x.font = "42px Microsoft YaHei, sans-serif";
+    x.fillText("十分钟，不解释，直接发生。", 110, 1260);
+
+    x.strokeStyle = line;
+    x.beginPath(); x.moveTo(110, 1370); x.lineTo(1490, 1370); x.stroke();
+
+    const columns = [
+      ["01", "INTERFACE", "Editorial system · responsive"],
+      ["02", "MOTION", `${state.particles.length} particles · realtime field`],
+      ["03", "UTILITY", "Keyboard control · PNG export"]
+    ];
+    columns.forEach((col, i) => {
+      const cx = 110 + i * 460;
+      x.fillStyle = acid;
+      x.font = "18px Bahnschrift, sans-serif";
+      x.letterSpacing = "4px";
+      x.fillText(col[0], cx, 1460);
+      x.fillStyle = fg;
+      x.font = "600 24px Bahnschrift, sans-serif";
+      x.fillText(col[1], cx, 1510);
+      x.fillStyle = muted;
+      x.font = "18px Bahnschrift, sans-serif";
+      x.letterSpacing = "0px";
+      x.fillText(col[2], cx, 1555);
+    });
+
+    x.fillStyle = line;
+    x.fillRect(110, 1755, 1380, 1);
+    x.fillStyle = muted;
+    x.font = "17px Bahnschrift, sans-serif";
+    x.fillText(`GENERATED ${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC`, 110, 1820);
+    x.textAlign = "right";
+    x.fillStyle = fg;
+    x.fillText("END OF PROOF / 001", 1490, 1820);
+    x.textAlign = "left";
+
+    x.strokeStyle = acid;
+    x.lineWidth = 10;
+    x.strokeRect(28, 28, w - 56, h - 56);
+
+    p.toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "ten-minutes-poster.png";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      toast("Poster exported — 1600 × 2000");
+    }, "image/png");
+  }
+
+  addEventListener("pointermove", (e) => {
+    state.mouseX = e.clientX;
+    state.mouseY = e.clientY;
+    body.style.setProperty("--mx", `${e.clientX}px`);
+    body.style.setProperty("--my", `${e.clientY}px`);
+    $("mouseX").innerHTML = `${Math.round(e.clientX)}<small> px</small>`;
+    $("mouseY").innerHTML = `${Math.round(e.clientY)}<small> px</small>`;
+  }, { passive: true });
+
+  addEventListener("pointerdown", (e) => {
+    state.mouseX = e.clientX;
+    state.mouseY = e.clientY;
+    state.activeUntil = performance.now() + 900;
+    state.ripples.push({ x: e.clientX, y: e.clientY, radius: 8, alpha: .7 });
+    const amount = Math.round(4 + state.energy * 10);
+    if (state.particles.length > 160 - amount) state.particles.splice(0, state.particles.length - (160 - amount));
+    for (let i = 0; i < amount; i++) state.particles.push(makeParticle(true));
+    $("particleCount").innerHTML = `${state.particles.length}<small> pcs</small>`;
+  }, { passive: true });
+
+  $("energy").addEventListener("input", (e) => {
+    state.energy = Number(e.target.value) / 100;
+    e.target.style.setProperty("--range", `${e.target.value}%`);
+    $("energyOut").textContent = `${e.target.value}%`;
+  });
+
+  $("pauseBtn").addEventListener("click", togglePause);
+  $("themeBtn").addEventListener("click", toggleTheme);
+  $("exportBtn").addEventListener("click", exportPoster);
+
+  addEventListener("keydown", (e) => {
+    if (e.target.matches("input, button")) return;
+    if (e.code === "Space") { e.preventDefault(); togglePause(); }
+    if (e.key.toLowerCase() === "r") resetTimer();
+    if (e.key.toLowerCase() === "t") toggleTheme();
+  });
+
+  addEventListener("resize", resize);
+
+  resize();
+  seedParticles();
+  setPausedUi();
+  $("energy").style.setProperty("--range", "62%");
+  $("clock").textContent = formatClock();
+  setInterval(() => { $("clock").textContent = formatClock(); }, 1000);
+
+  function tick(now) {
+    updateTimer(now);
+    state.frames++;
+    if (now - state.fpsTime >= 500) {
+      state.fps = Math.round(state.frames * 1000 / (now - state.fpsTime));
+      $("fps").innerHTML = `${Math.min(60, state.fps)}<small> fps</small>`;
+      state.frames = 0;
+      state.fpsTime = now;
+    }
+    requestAnimationFrame(tick);
+  }
+
+  requestAnimationFrame(render);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
+
